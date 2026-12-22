@@ -136,6 +136,9 @@ function Get-VerifyRequiredTestProblems([Collections.IDictionary]$Runs, [string]
 # coverage (verification.golden-coverage). A capture of the run counts for a registry entry when its name contains the
 # entry's name; it must be the pinned file, check at least one fact, and pass.
 function Test-VerifyGoldenCoverage($Registry, $Coverage) {
+    if (-not $Coverage.gameVersion -or $Coverage.gameVersion -cne $Registry.gameVersion) {
+        return "the Golden coverage is for game version '$($Coverage.gameVersion)', the registry requires '$($Registry.gameVersion)'"
+    }
     $problems = @()
     $required = @($Registry.captures | Where-Object { $_.required })
     if ($required.Count -eq 0) { $problems += 'the Golden registry requires no capture' }

@@ -35,7 +35,9 @@
     "wheel-tower": "マトリクス挑戦",
     "boss-rush": "ボスラッシュ",
     "tower-defense": "協力タワーディフェンス",
-    "role-trial": "キャラクター体験"
+    "role-trial": "キャラクター体験",
+    "mecha-sync": "メカ連携戦闘",
+    "red-name-boss": "赤い名前のボス戦"
   },
   "contentSystemOther": "その他のコンテンツ",
   "contentSystemNote": {
@@ -51,8 +53,10 @@
     "stage": "ステージ",
     "difficulty": "難易度",
     "mode": "形式",
-    "role": "体験キャラクター"
+    "role": "体験キャラクター",
+    "teachingRole": "訓練キャラクター"
   },
+  "stageMapNote": "元のマップ名「{{name}}」",
   "contentLayerValue": "{{label}}：{{name}}",
   "contentLayerOpen": "{{label}}：特定できません（候補 {{n}}）",
   "contentLayerOpenNote": "この戦闘はそのいずれかに当たりますが、どれかを示す記録はありません",

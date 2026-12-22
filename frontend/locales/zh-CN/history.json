@@ -35,7 +35,9 @@
     "wheel-tower": "矩阵挑战",
     "boss-rush": "首领连战",
     "tower-defense": "联机塔防",
-    "role-trial": "角色试用"
+    "role-trial": "角色试用",
+    "mecha-sync": "机甲协同战斗",
+    "red-name-boss": "红名首领挑战"
   },
   "contentSystemOther": "其他内容",
   "contentSystemNote": {
@@ -51,8 +53,10 @@
     "stage": "关卡",
     "difficulty": "难度",
     "mode": "模式",
-    "role": "试用角色"
+    "role": "试用角色",
+    "teachingRole": "教学角色"
   },
+  "stageMapNote": "原地图名“{{name}}”",
   "contentLayerValue": "{{label}}：{{name}}",
   "contentLayerOpen": "{{label}}：无法确定（{{n}} 种可能）",
   "contentLayerOpenNote": "这场战斗可能属于其中任一种，记录中没有数据能判断是哪一种",

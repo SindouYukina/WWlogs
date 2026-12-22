@@ -35,7 +35,9 @@
     "wheel-tower": "매트릭스 도전",
     "boss-rush": "보스 러시",
     "tower-defense": "협동 타워 디펜스",
-    "role-trial": "캐릭터 체험"
+    "role-trial": "캐릭터 체험",
+    "mecha-sync": "메카 협동 전투",
+    "red-name-boss": "붉은 이름 보스전"
   },
   "contentSystemOther": "기타 콘텐츠",
   "contentSystemNote": {
@@ -51,8 +53,10 @@
     "stage": "스테이지",
     "difficulty": "난이도",
     "mode": "형식",
-    "role": "체험 캐릭터"
+    "role": "체험 캐릭터",
+    "teachingRole": "훈련 캐릭터"
   },
+  "stageMapNote": "원래 맵 이름 ‘{{name}}’",
   "contentLayerValue": "{{label}}: {{name}}",
   "contentLayerOpen": "{{label}}: 확인 불가 (후보 {{n}}개)",
   "contentLayerOpenNote": "이 전투는 그중 하나에 해당하지만, 어느 것인지 알려 주는 기록이 없습니다",

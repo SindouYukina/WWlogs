@@ -194,6 +194,17 @@ func manifestPaths(t *testing.T) []string {
 	return paths
 }
 
+// Passing controls use an isolated synthetic corpus. Never assign another version to a real capture.
+const fixtureCapture = "synthetic-encounters"
+
+func passingLiveRecord(t *testing.T) string {
+	t.Helper()
+	return writeJSON(t, filepath.Join(t.TempDir(), "live.json"), map[string]any{
+		"gameVersion": capture.CurrentGameVersion(), "clientVersion": "Global " + capture.CurrentGameVersion() + ".0",
+		"buildNumber": 1, "executableSha256": strings.Repeat("a", 64), "date": "2026-12-22", "operator": "owner", "result": "PASS",
+	})
+}
+
 // passingEvidence writes verify results, Golden coverage and a History summary as a complete passing run would.
 func passingEvidence(t *testing.T, in *readiness.Inputs) {
 	t.Helper()
@@ -204,8 +215,11 @@ func passingEvidence(t *testing.T, in *readiness.Inputs) {
 		steps = append(steps, map[string]string{"name": name, "state": "PASS", "detail": ""})
 	}
 	in.VerifyResults = writeJSON(t, filepath.Join(dir, "verify-results.json"), map[string]any{"commit": strings.Repeat("0", 40), "dirty": false, "packages": []string{"./tests/readiness"}, "results": steps})
-	in.GoldenCoverage = writeJSON(t, filepath.Join(dir, "golden-coverage.json"), map[string]any{"gameVersion": "3.8", "captures": []any{
-		map[string]any{"name": "LIVE_20261113_224240", "sha256": "21f42752b3d03855febe0649389c1f9755e214a6ed51a5e6decc2d97a7036b21", "facts": map[string]int{"effects": 6, "completeness": 18}, "passed": true},
+	in.GoldenRegistry = writeJSON(t, filepath.Join(dir, "golden-registry.json"), map[string]any{"gameVersion": capture.CurrentGameVersion(), "captures": []any{
+		map[string]any{"name": fixtureCapture, "sha256": strings.Repeat("d", 64), "required": true},
+	}})
+	in.GoldenCoverage = writeJSON(t, filepath.Join(dir, "golden-coverage.json"), map[string]any{"gameVersion": capture.CurrentGameVersion(), "captures": []any{
+		map[string]any{"name": fixtureCapture, "sha256": strings.Repeat("d", 64), "facts": map[string]int{"effects": 6, "completeness": 18}, "passed": true},
 	}, "absent": []string{}})
 	in.HistorySummary = writeJSON(t, filepath.Join(dir, "history-summary.json"), historySummary(nil, nil))
 }
@@ -221,6 +235,15 @@ func historySummary(unidentified, unresolved []map[string]any) map[string]any {
 	}
 	return map[string]any{"captures": 1, "listedEncounters": 18, "versionedEncounters": 18, "identification": map[string]any{
 		"enemyInstances": 278, "enemiesUnidentified": len(unidentified), "mainEnemies": 18, "scenesKnown": 18, "unidentified": unidentified, "unresolvedScenes": unresolved}}
+}
+
+// Keep the real registry under test even when the positive controls supply their own fixtures.
+func TestTrackedGoldenRegistryMatchesCurrentProtocol(t *testing.T) {
+	report := run(t, baseInputs(t))
+	c := checkOf(t, report, "verification.golden-coverage")
+	if c.Status != readiness.StatusUnverified || !strings.Contains(c.Reason, "no Golden coverage") {
+		t.Fatalf("expected a valid current registry awaiting replay, got %s: %v (%s)", c.Status, c.Findings, c.Reason)
+	}
 }
 
 func TestCurrentRepositoryHasNoStaticGap(t *testing.T) {
@@ -261,8 +284,7 @@ func TestStaticReadyAndLiveVerifiedAreSeparate(t *testing.T) {
 	}
 	wantStatus(t, report, "verification.live-acceptance", readiness.StatusUnverified)
 
-	in.LiveAcceptance = writeJSON(t, filepath.Join(t.TempDir(), "live.json"), map[string]any{"gameVersion": "3.8", "clientVersion": "Global 3.8.9", "buildNumber": 33,
-		"executableSha256": strings.Repeat("a", 64), "date": "2026-11-15", "operator": "owner", "result": "PASS"})
+	in.LiveAcceptance = passingLiveRecord(t)
 	if report := run(t, in); !report.StaticReady || !report.LiveVerified {
 		t.Fatalf("with a passing Live record: STATIC_READY %v, LIVE_VERIFIED %v", report.StaticReady, report.LiveVerified)
 	}
@@ -381,7 +403,9 @@ func TestGateFailsStaleHistoryGameVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyFile(t, filepath.Join(root, "tests", "capture", "protocol_numbers_test.go"), filepath.Join(tree, "tests", "capture", "protocol_numbers_test.go"))
-	copyFile(t, filepath.Join(root, "tests", "capture", "golden_registry.json"), filepath.Join(tree, "tests", "capture", "golden_registry.json"))
+	writeJSON(t, filepath.Join(tree, "tests", "capture", "golden_registry.json"), map[string]any{
+		"gameVersion": "3.8", "captures": []any{map[string]any{"name": fixtureCapture, "sha256": strings.Repeat("d", 64), "required": true}},
+	})
 	stale := "package history\n\n// recordedGameVersion is what new encounters are stored with.\nconst recordedGameVersion = \"3.8\"\n"
 	if err := os.MkdirAll(filepath.Join(tree, "internal", "history"), 0o755); err != nil {
 		t.Fatal(err)
@@ -425,24 +449,44 @@ func TestGateFailsRetiredProtocolLayer(t *testing.T) {
 	wantStatus(t, run(t, baseInputs(t)), "protocol.single-native-decoder", readiness.StatusPass)
 }
 
+// Correct capture hashes cannot establish which game version produced the coverage.
+func TestGateRejectsGoldenCoverageFromAnotherVersion(t *testing.T) {
+	for _, version := range []string{"0.0", ""} {
+		in := baseInputs(t)
+		passingEvidence(t, &in)
+		data, err := os.ReadFile(in.GoldenCoverage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var coverage map[string]any
+		if err := json.Unmarshal(data, &coverage); err != nil {
+			t.Fatal(err)
+		}
+		coverage["gameVersion"] = version
+		writeJSON(t, in.GoldenCoverage, coverage)
+		wantFail(t, run(t, in), "verification.golden-coverage", "the Golden coverage is for game version")
+	}
+}
+
 // Failure injection 7: a required Golden capture did not run, ran without facts, failed, or ran from another file.
 func TestGateFailsUnexecutedRequiredGolden(t *testing.T) {
-	const capture = "LIVE_20261113_224240"
-	const pinned = "21f42752b3d03855febe0649389c1f9755e214a6ed51a5e6decc2d97a7036b21"
+	const fixtureName = fixtureCapture
+	pinned := strings.Repeat("d", 64)
 	cases := []struct {
 		name     string
 		captures []any
 		want     string
 	}{
-		{"absent", []any{map[string]any{"name": "LIVE_20261112_110155", "sha256": "", "facts": map[string]int{"effects": 2}, "passed": true}}, "required Golden capture " + capture + " was not executed"},
-		{"no facts", []any{map[string]any{"name": capture, "sha256": pinned, "facts": map[string]int{}, "passed": true}}, "ran without checking any Golden fact"},
-		{"failed", []any{map[string]any{"name": capture, "sha256": pinned, "facts": map[string]int{"completeness": 18}, "passed": false}}, "failed its Golden facts"},
-		{"other file", []any{map[string]any{"name": capture, "sha256": strings.Repeat("c", 64), "facts": map[string]int{"completeness": 18}, "passed": true}}, "the registry pins 21f42752b3d0"},
+		{"absent", []any{map[string]any{"name": "LIVE_20261112_110155", "sha256": "", "facts": map[string]int{"effects": 2}, "passed": true}}, "required Golden capture " + fixtureName + " was not executed"},
+		{"no facts", []any{map[string]any{"name": fixtureName, "sha256": pinned, "facts": map[string]int{}, "passed": true}}, "ran without checking any Golden fact"},
+		{"failed", []any{map[string]any{"name": fixtureName, "sha256": pinned, "facts": map[string]int{"completeness": 18}, "passed": false}}, "failed its Golden facts"},
+		{"other file", []any{map[string]any{"name": fixtureName, "sha256": strings.Repeat("c", 64), "facts": map[string]int{"completeness": 18}, "passed": true}}, "the registry pins " + pinned[:12]},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			in := baseInputs(t)
-			in.GoldenCoverage = writeJSON(t, filepath.Join(t.TempDir(), "golden-coverage.json"), map[string]any{"gameVersion": "3.8", "captures": tc.captures, "absent": []string{}})
+			passingEvidence(t, &in)
+			in.GoldenCoverage = writeJSON(t, in.GoldenCoverage, map[string]any{"gameVersion": capture.CurrentGameVersion(), "captures": tc.captures, "absent": []string{}})
 			wantFail(t, run(t, in), "verification.golden-coverage", tc.want)
 		})
 	}
@@ -590,24 +634,24 @@ func TestGateRefusesMasterWithoutPrefabRelationTables(t *testing.T) {
 // locale and an encounter whose scene has no kind of play; a recorded limit with its reason excuses only what it names, and a
 // summary from a collector without identification counts proves nothing.
 func TestGateFailsUnnamedHistoryContent(t *testing.T) {
-	root := repositoryRoot(t)
 	in := baseInputs(t)
+	passingEvidence(t, &in)
 	in.HistorySummary = writeJSON(t, filepath.Join(t.TempDir(), "history-summary.json"), historySummary(
 		[]map[string]any{
-			{"capture": "LIVE_20261113_224240", "encounter": "1-2", "ordinal": 0, "missingLocales": []string{"zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"}},
-			{"capture": "LIVE_20261113_224240", "encounter": "1-3", "ordinal": 1, "templateId": 24000013, "missingLocales": []string{"ko-KR"}},
+			{"capture": "synthetic-encounters", "encounter": "1-2", "ordinal": 0, "missingLocales": []string{"zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"}},
+			{"capture": "synthetic-encounters", "encounter": "1-3", "ordinal": 1, "templateId": 24000013, "missingLocales": []string{"ko-KR"}},
 		},
-		[]map[string]any{{"capture": "LIVE_20261113_224240", "encounter": "1-14", "instanceId": 9102, "modeUnresolved": []string{"zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"}}},
+		[]map[string]any{{"capture": "synthetic-encounters", "encounter": "1-14", "instanceId": 9102, "modeUnresolved": []string{"zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"}}},
 	))
 	report := run(t, in)
 	wantFail(t, report, "content.history-identification",
-		"LIVE_20261113_224240 encounter 1-2 enemy 0 has no MonsterInfo or TemplateConfig identity",
-		"LIVE_20261113_224240 encounter 1-3 enemy 1 (monster 0, template 24000013) has no name in ko-KR",
-		"LIVE_20261113_224240 encounter 1-14: scene 9102 has no kind of play in zh-TW")
+		"synthetic-encounters encounter 1-2 enemy 0 has no MonsterInfo or TemplateConfig identity",
+		"synthetic-encounters encounter 1-3 enemy 1 (monster 0, template 24000013) has no name in ko-KR",
+		"synthetic-encounters encounter 1-14: scene 9102 has no kind of play in zh-TW")
 
 	// The same summary with the scene's limit recorded: the enemies still fail, the scene does not.
 	registry := filepath.Join(t.TempDir(), "golden_registry.json")
-	data, err := os.ReadFile(filepath.Join(root, "tests", "capture", "golden_registry.json"))
+	data, err := os.ReadFile(in.GoldenRegistry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,7 +661,7 @@ func TestGateFailsUnnamedHistoryContent(t *testing.T) {
 	}
 	for _, entry := range document["captures"].([]any) {
 		capture := entry.(map[string]any)
-		if capture["name"] == "LIVE_20261113_224240" {
+		if capture["name"] == "synthetic-encounters" {
 			capture["identificationLimits"] = []any{map[string]any{"kind": "mode", "scene": 9102, "reason": "not an Adventure Guide category (fixture)"}}
 		}
 	}

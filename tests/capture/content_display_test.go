@@ -11,7 +11,7 @@ import (
 
 // The content model as the display resolver reads it (internal/capture/content_display.go, instance_display.go). The
 // expected values of the embedded Master are the Master's own content rows, read independently of the resolver
-// (content_context, content_entry, content_entry_locale; Global 3.8.12): what the tests check is how the resolver combines
+// (content_context, content_entry, content_entry_locale; Global 4.0.8): what the tests check is how the resolver combines
 // several contexts, keeps the name states apart, falls back to English and never gives one layer's name as another's.
 
 func embeddedDisplayResolver(t *testing.T) *DisplayResolver {
@@ -39,12 +39,11 @@ func layersOf(content InstanceContent) map[string]ContentLayer {
 
 // TestInstanceContentOfTheEmbeddedMaster checks one instance of each kind of combination the Master holds:
 //
-//	107700001/2  matrix: 9 contexts; activity 100770001 (cycles 1-2) or 100770002 (cycles 3-9), cycles 1-2 without a
-//	             name and 3-9 named, 9 unnamed stages, one mode (entry 0 "穩態協議" for 107700001, 1 "奇點擴張" for 107700002)
+//	107700001/2  matrix: 10 contexts across two activities, with no single current cycle or named stage
 //	82110        role trial: one context, its stage name UNRESOLVED, trial character 1512 (莉莉)
 //	9102         WeeklyRogue: 15 contexts through 15 cycles all named "隱秘廳堂", one through its unnamed stage
 //	3925         Tactical Hologram: 18 contexts of one series "全像戰略·演武" over 3 bosses and 18 difficulties
-//	20013        Tower of Adversity: 43 contexts (seasons without names), every area named "殘響之塔", one zone "深境區"
+//	20013        Tower of Adversity: 45 contexts (seasons without names), every area named "殘響之塔", one zone "深境區"
 //	40286        ShipTower: one context, stage "無盡湍淵", mode "再生海域", a season without a name
 //	8301         BossRush: one context, activity "仿聲戰略·諧度篇", an unnamed stage
 //	8900         tower defense: activity 101900004, whose ja-JP text carries the client's <word> markup
@@ -62,12 +61,17 @@ func TestInstanceContentOfTheEmbeddedMaster(t *testing.T) {
 		contexts int
 		layers   map[string]ContentLayer
 	}{
-		{107700001, "wheel-tower", 9, map[string]ContentLayer{"activity": open(2), "cycle": open(9), "stage": state(ContentLayerNoOfficialName), "mode": official("穩態協議")}},
-		{107700002, "wheel-tower", 9, map[string]ContentLayer{"activity": open(2), "cycle": open(9), "stage": state(ContentLayerNoOfficialName), "mode": official("奇點擴張")}},
+		{107700001, "wheel-tower", 10, map[string]ContentLayer{"activity": open(2), "cycle": open(10), "stage": state(ContentLayerNoOfficialName), "mode": official("穩態協議")}},
+		{107700002, "wheel-tower", 10, map[string]ContentLayer{"activity": open(2), "cycle": open(10), "stage": state(ContentLayerNoOfficialName), "mode": official("奇點擴張")}},
 		{82110, "role-trial", 1, map[string]ContentLayer{"stage": state(ContentLayerUnresolved), "role": {State: ContentLayerOfficial, Name: "莉莉", Locale: "zh-TW", RoleID: 1512}}},
 		{9102, "weekly-rogue", 16, map[string]ContentLayer{"cycle": official("隱秘廳堂"), "stage": state(ContentLayerNoOfficialName)}},
 		{3925, "tactical-hologram", 18, map[string]ContentLayer{"series": official("全像戰略·演武"), "stage": open(3), "difficulty": open(18)}},
-		{20013, "tower-of-adversity", 43, map[string]ContentLayer{"season": state(ContentLayerNoOfficialName), "stage": official("殘響之塔"), "difficulty": official("深境區")}},
+		{20013, "tower-of-adversity", 45, map[string]ContentLayer{"season": state(ContentLayerNoOfficialName), "stage": official("殘響之塔"), "difficulty": official("深境區")}},
+		{4100, "tactical-hologram", 6, map[string]ContentLayer{"series": official("全像戰略·魔影"), "stage": official("千傀重樓"), "difficulty": open(6)}},
+		{40312, "ship-tower", 1, map[string]ContentLayer{"season": state(ContentLayerNoOfficialName), "stage": official("險灘"), "mode": official("再生海域")}},
+		{8420, "red-name-boss", 1, map[string]ContentLayer{"stage": official("壓力測試")}},
+		{8421, "red-name-boss", 1, map[string]ContentLayer{"stage": official("最終測試")}},
+		{260001, "mecha-sync", 1, map[string]ContentLayer{"activity": official("戰域交鋒"), "stage": official("伴夢逐浪")}},
 		{40286, "ship-tower", 1, map[string]ContentLayer{"season": state(ContentLayerNoOfficialName), "stage": official("無盡湍淵"), "mode": official("再生海域")}},
 		{8301, "boss-rush", 1, map[string]ContentLayer{"activity": official("仿聲戰略·諧度篇"), "stage": state(ContentLayerNoOfficialName)}},
 	} {
@@ -101,6 +105,9 @@ func TestInstanceContentOfTheEmbeddedMaster(t *testing.T) {
 		{8900, "ja-JP", "activity", "夢がまだ、響き続けているなら"},
 		{8900, "zh-TW", "activity", "若夢仍有回聲"},
 		{82110, "en-US", "role", "Lily"},
+		{260001, "en-US", "activity", "Sync Simulation"},
+		{8421, "en-US", "stage", "Final Trial"},
+		{5509, "en-US", "stage", "Tune Rupture Team Tutorial"},
 	} {
 		got, err := resolver.InstanceContent(ctx, c.instance, c.locale)
 		if err != nil {
@@ -148,6 +155,46 @@ func TestInstanceModeOfContentSystems(t *testing.T) {
 	}
 	if got, err := resolver.InstanceMode(ctx, 40286, "en-US"); err != nil || got.Name != "Whimpering Wastes" || got.Locale != "en-US" {
 		t.Fatalf("en-US ShipTower mode = %+v (%v)", got, err)
+	}
+}
+
+// A shared practice map, a trial key and the other members of a team do not identify the featured role.
+func TestCombatLessonAndTrialCharacters(t *testing.T) {
+	resolver := embeddedDisplayResolver(t)
+	ctx := context.Background()
+	for _, tc := range []struct {
+		id, roleID           uint64
+		system, role, lesson string
+	}{
+		{82125, 1213, "role-trial", "安娜", ""},
+		{82131, 1513, "role-trial", "露希爾", ""},
+		{5068, 1213, "role-teaching", "安娜", "單人教學"},
+		{5069, 1513, "role-teaching", "露希爾", "單人教學"},
+		{5507, 1511, "role-teaching", "露西", "編隊教學"},
+		{5508, 1308, "role-teaching", "蕾貝卡", "編隊教學"},
+		{5509, 1213, "role-teaching", "安娜", "震諧編隊教學"},
+		{5511, 1513, "role-teaching", "露希爾", "編隊教學"},
+	} {
+		content, err := resolver.InstanceContent(ctx, tc.id, "zh-TW")
+		if err != nil || content.Status != "VERIFIED" || content.System != tc.system || content.Contexts != 1 {
+			t.Fatalf("instance %d: %+v, %v", tc.id, content, err)
+		}
+		layers := layersOf(content)
+		if role := layers["role"]; role.RoleID != tc.roleID || role.State != ContentLayerOfficial || role.Name != tc.role {
+			t.Errorf("instance %d: wrong featured character %+v", tc.id, role)
+		}
+		if lesson := layers["stage"]; lesson.Name != tc.lesson || (tc.lesson != "" && lesson.State != ContentLayerOfficial) {
+			t.Errorf("instance %d: unexpected lesson %+v", tc.id, lesson)
+		}
+		if _, ok := layers["activity"]; ok {
+			t.Errorf("instance %d: the current event cannot be inferred from a character", tc.id)
+		}
+	}
+	for _, id := range []uint64{4011, 250001, 250003, 20240008, 2131} {
+		content, err := resolver.InstanceContent(ctx, id, "zh-TW")
+		if err != nil || content.Status != "UNKNOWN" || content.System != "" {
+			t.Errorf("instance %d unexpectedly has a combat context: %+v, %v", id, content, err)
+		}
 	}
 }
 

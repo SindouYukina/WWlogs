@@ -5,37 +5,35 @@ import (
 	"testing"
 )
 
-// currentTestBuild is a LoginRequest build of the current game version, as the 2026-11-12 Global 3.8 capture reported it.
-const currentTestBuild = "OS_Windows_Product_3.8.0_9244589_3.8.9_9436312"
+// The Global 4.0.8 login and wire anchors are from LIVE_20261222_124419.
+// Both response containers were observed and 222 damage responses were
+// checked against the corresponding requests independently of the decoder.
+const currentTestBuild = "OS_Windows_Product_4.0.0_9908314_4.0.8_9981458"
 
-// The decoders read the current game version's own numbers. These are the ones the 2026-11-12 Global 3.8 capture carried
-// on the wire; a regenerated protocol_numbers.go that changes them for the same game version needs new captured
-// evidence, not a quiet update of this test.
 func TestCurrentProtocolNumbersMatchTheCapturedWire(t *testing.T) {
-	if CurrentGameVersion() != "3.8" || currentGameVersion != gameVersionOf(currentTestBuild) {
-		t.Fatalf("current game version %q does not match the captured build %q", CurrentGameVersion(), currentTestBuild)
+	if CurrentGameVersion() != "4.0" || gameVersionOf(currentTestBuild) != CurrentGameVersion() {
+		t.Fatalf("unexpected current game version %q", CurrentGameVersion())
 	}
 	for name, pair := range map[string][2]uint64{
-		"ProtoKeyResponse":        {CmdProtoKeyResponse, 112},
-		"LoginRequest":            {CmdLoginRequest, 103},
-		"CheckClientPush":         {CmdCheckClientPush, 116},
-		"CombatSendPackRequest":   {CmdCombatSendPackRequest, 26497},
-		"CombatSendPackResponse":  {CmdCombatSendPackResponse, 21536},
-		"CombatReceivePackNotify": {CmdCombatReceivePackNotify, 29973},
-		"EntityAddNotify":         {CmdEntityAddNotify, 20302},
-		"EntityRemoveNotify":      {CmdEntityRemoveNotify, 17927},
-		"JoinSceneNotify":         {CmdJoinSceneNotify, 20597},
-		"BasicInfoNotify":         {CmdBasicInfoNotify, 21993},
-		"EntityActiveRequest":     {CmdEntityActiveRequest, 26157},
-		"EntityActiveResponse":    {CmdEntityActiveResponse, 19734},
-		// CombatSendPackRequest.Data moved from 14 (Global 3.7) to 11.
-		"CombatSendPackRequest.Data":               {FieldCombatSendPackRequestData, 11},
-		"CombatSendPackResponse.ReceivePackNotify": {FieldCombatSendPackResponseReceivePackNotify, 1},
-		"DamageExecuteRequest.AttackerEntityId":    {FieldDamageExecuteRequestAttackerEntityID, 5},
-		"DamageExecuteRequest.TargetEntityId":      {FieldDamageExecuteRequestTargetEntityID, 1},
-		"DamageExecuteResponse.Damage":             {FieldDamageExecuteResponseDamage, 9},
+		"ProtoKeyResponse":                         {CmdProtoKeyResponse, 112},
+		"LoginRequest":                             {CmdLoginRequest, 103},
+		"CheckClientPush":                          {CmdCheckClientPush, 116},
 		"LoginRequest.ClientBasicInfo":             {FieldLoginRequestClientBasicInfo, 8},
 		"ClientBasicInfo.ClientVersion":            {FieldClientBasicInfoClientVersion, 19},
+		"CombatSendPackRequest":                    {CmdCombatSendPackRequest, 27155},
+		"CombatSendPackResponse":                   {CmdCombatSendPackResponse, 28910},
+		"CombatReceivePackNotify":                  {CmdCombatReceivePackNotify, 21416},
+		"EntityAddNotify":                          {CmdEntityAddNotify, 23299},
+		"EntityRemoveNotify":                       {CmdEntityRemoveNotify, 26467},
+		"JoinSceneNotify":                          {CmdJoinSceneNotify, 28655},
+		"BasicInfoNotify":                          {CmdBasicInfoNotify, 29229},
+		"EntityActiveRequest":                      {CmdEntityActiveRequest, 20627},
+		"EntityActiveResponse":                     {CmdEntityActiveResponse, 18089},
+		"CombatSendPackRequest.Data":               {FieldCombatSendPackRequestData, 13},
+		"CombatSendPackResponse.ReceivePackNotify": {FieldCombatSendPackResponseReceivePackNotify, 13},
+		"DamageExecuteRequest.AttackerEntityId":    {FieldDamageExecuteRequestAttackerEntityID, 3},
+		"DamageExecuteRequest.TargetEntityId":      {FieldDamageExecuteRequestTargetEntityID, 5},
+		"DamageExecuteResponse.Damage":             {FieldDamageExecuteResponseDamage, 12},
 	} {
 		if pair[0] != pair[1] {
 			t.Errorf("%s = %d, the capture carried %d", name, pair[0], pair[1])
@@ -71,15 +69,16 @@ func TestProtocolSessionDecodesOnlyTheCurrentVersion(t *testing.T) {
 	if !session.decodes(CmdLoginRequest) || !session.decodes(CmdCheckClientPush) {
 		t.Fatal("the version reports themselves must stay readable")
 	}
-	session.ObserveVersion("3.8")
+	session.ObserveVersion(CurrentGameVersion())
 	session.ObserveVersion("3.7")
-	if status, version := session.Status(); status != ProtocolStatusSupported || version != "3.8" {
+	if status, version := session.Status(); status != ProtocolStatusSupported || version != CurrentGameVersion() {
 		t.Fatalf("status %s %s, want the first report to decide", status, version)
 	}
 	if !session.decodes(CmdCombatSendPackRequest) {
 		t.Fatal("the current protocol's combat command was not decoded")
 	}
-	for _, other := range []string{"3.7", "3.9"} {
+	unsupportedVersions := []string{"3.7", "3.8", "3.9", "4.1"}
+	for _, other := range unsupportedVersions {
 		session.BeginSession()
 		session.ObserveVersion(other)
 		if status, version := session.Status(); status != ProtocolStatusUnsupported || version != other {
@@ -96,7 +95,7 @@ func TestProtocolSessionDecodesOnlyTheCurrentVersion(t *testing.T) {
 	if status, _ := session.Status(); status != ProtocolStatusUnsupported {
 		t.Fatalf("a session that never reports a version stays %s", status)
 	}
-	if pending, unsupported := session.Counters.PendingFrames, session.Counters.UnsupportedFrames; pending != maxPendingProtocolFrames+1 || unsupported != 2 {
+	if pending, unsupported := session.Counters.PendingFrames, session.Counters.UnsupportedFrames; pending != maxPendingProtocolFrames+1 || unsupported != uint64(len(unsupportedVersions)) {
 		t.Fatalf("protocol counters: pending %d unsupported %d", pending, unsupported)
 	}
 }
@@ -109,7 +108,7 @@ func TestCurrentProtocolSessionDecodesTheFight(t *testing.T) {
 	if s.DamageDealt != 750 || s.OutgoingEvents != 2 || len(s.Roles) != 1 || s.Encounters.Current == nil || s.Encounters.Current.Totals.DamageDealt != 750 {
 		t.Fatalf("current-protocol session: dealt %d events %d roles %d", s.DamageDealt, s.OutgoingEvents, len(s.Roles))
 	}
-	if status, version := p.Protocol.Status(); status != ProtocolStatusSupported || version != "3.8" || p.Protocol.Counters.PendingFrames != 0 || p.Protocol.Counters.UnsupportedFrames != 0 {
+	if status, version := p.Protocol.Status(); status != ProtocolStatusSupported || version != CurrentGameVersion() || p.Protocol.Counters.PendingFrames != 0 || p.Protocol.Counters.UnsupportedFrames != 0 {
 		t.Fatalf("protocol session: %s %s, pending %d unsupported %d", status, version, p.Protocol.Counters.PendingFrames, p.Protocol.Counters.UnsupportedFrames)
 	}
 }
@@ -154,7 +153,12 @@ func TestOtherGameVersionsAreNeverDecoded(t *testing.T) {
 }
 
 // otherVersionBuilds are client builds of other game versions, whose frames parse under the current numbers.
-var otherVersionBuilds = []string{"OS_Windows_Product_3.7.0_9052414_3.7.18_9350105", "OS_Windows_Product_3.9.0_9999999_3.9.1_9999999"}
+var otherVersionBuilds = []string{
+	"OS_Windows_Product_3.7.0_9052414_3.7.18_9350105",
+	"OS_Windows_Product_3.8.0_9244589_3.8.9_9436312",
+	"OS_Windows_Product_3.9.0_9999999_3.9.1_9999999",
+	"OS_Windows_Product_4.1.0_0000000_4.1.1_0000000",
+}
 
 // sendOtherVersionFight sends a one-hit fight after the handshake of p.
 func sendOtherVersionFight(t *testing.T, p *Processor) {
