@@ -208,6 +208,10 @@ func (g *gate) goldenCheck(c *Check, verify verifyResults, verifyLoaded bool) {
 		c.unverified(fmt.Sprintf("the Golden coverage cannot be read: %v", err))
 		return
 	}
+	if coverage.GameVersion == "" || coverage.GameVersion != registry.GameVersion {
+		c.fail("the Golden coverage is for game version %q, the registry requires %q", coverage.GameVersion, registry.GameVersion)
+		return
+	}
 	executed := 0
 	for _, entry := range registry.Captures {
 		if !entry.Required {
