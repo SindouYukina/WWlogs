@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"wwlogs/internal/capture"
 	"wwlogs/scripts/readiness"
 )
 
@@ -47,10 +48,9 @@ func TestResearchChecksNeedAResearchExtension(t *testing.T) {
 	in := baseInputs(t)
 	in.Locales = []string{"zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"}
 	in.Research = []readiness.ResearchExtension{}
-	in.ResearchInputs = writeJSON(t, filepath.Join(t.TempDir(), "research-inputs.json"), map[string]any{"gameVersion": "3.8"})
+	in.ResearchInputs = writeJSON(t, filepath.Join(t.TempDir(), "research-inputs.json"), map[string]any{"gameVersion": capture.CurrentGameVersion()})
 	passingEvidence(t, &in)
-	in.LiveAcceptance = writeJSON(t, filepath.Join(t.TempDir(), "live.json"), map[string]any{"gameVersion": "3.8", "clientVersion": "Global 3.8.9", "buildNumber": 33,
-		"executableSha256": strings.Repeat("a", 64), "date": "2026-11-15", "operator": "owner", "result": "PASS"})
+	in.LiveAcceptance = passingLiveRecord(t)
 	report := run(t, in)
 	var research []string
 	for _, c := range report.Checks {

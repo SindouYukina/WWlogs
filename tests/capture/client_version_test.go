@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// currentTestClientVersions are the CheckClientPush versions the 2026-11-12 Global 3.8 capture reported (app, launcher,
-// resource); currentTestBuild is its LoginRequest build.
-var currentTestClientVersions = []string{"3.8.0", "3.8.8", "3.8.9"}
+// Version strings observed in the Global 4.0.8 CheckClientPush, reconstructed without device data.
+var currentTestClientVersions = []string{"4.0.0", "4.0.8", "4.0.8"}
 
 func observedCheckClientVersionsPayload() []byte {
 	var payload []byte

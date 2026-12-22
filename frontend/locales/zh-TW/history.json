@@ -35,7 +35,9 @@
     "wheel-tower": "矩陣挑戰",
     "boss-rush": "首領連戰",
     "tower-defense": "聯機塔防",
-    "role-trial": "角色試用"
+    "role-trial": "角色試用",
+    "mecha-sync": "機甲協同戰鬥",
+    "red-name-boss": "紅名首領挑戰"
   },
   "contentSystemOther": "其他內容",
   "contentSystemNote": {
@@ -51,8 +53,10 @@
     "stage": "關卡",
     "difficulty": "難度",
     "mode": "模式",
-    "role": "試用角色"
+    "role": "試用角色",
+    "teachingRole": "教學角色"
   },
+  "stageMapNote": "原地圖名「{{name}}」",
   "contentLayerValue": "{{label}}：{{name}}",
   "contentLayerOpen": "{{label}}：無法確定（{{n}} 種可能）",
   "contentLayerOpenNote": "這場戰鬥可能屬於其中任一種，紀錄中沒有資料能判斷是哪一種",

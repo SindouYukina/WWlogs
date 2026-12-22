@@ -32,6 +32,7 @@ type protocolConstant struct {
 type protocolSource struct {
 	gameVersion    string
 	protocolClient string
+	protocolSource string
 	protocolSHA256 string
 	netDefineSHA   string
 	constants      []protocolConstant
@@ -40,7 +41,7 @@ type protocolSource struct {
 var (
 	reGameVersion    = regexp.MustCompile(`(?m)^const currentGameVersion = "([^"]*)"`)
 	reProtocolClient = regexp.MustCompile(`(?m)^const currentProtocolClient = "([^"]*)"`)
-	reProtocolHash   = regexp.MustCompile(`Protocol\.js \(SHA-256 ([0-9a-f]{64})\)`)
+	reProtocolHash   = regexp.MustCompile(`\b(Aki\.Protocol\.dll|Protocol\.js) \(SHA-256 ([0-9a-f]{64})\)`)
 	reNetDefineHash  = regexp.MustCompile(`NetDefine\.js[\s/]*\(SHA-256 ([0-9a-f]{64})\)`)
 	reConstant       = regexp.MustCompile(`(?m)^\s*([Cc]md|[Ff]ield)([A-Za-z0-9_]+)\s*=\s*(\d+)\s*//\s*(\S+)\s*$`)
 	// A wire number outside the generated files: a command or field constant assigned a literal. The generated constants
@@ -137,7 +138,7 @@ func (g *gate) protocolChecks() {
 		src.protocolClient = m[1]
 	}
 	if m := reProtocolHash.FindStringSubmatch(text); m != nil {
-		src.protocolSHA256 = m[1]
+		src.protocolSource, src.protocolSHA256 = m[1], m[2]
 	}
 	if m := reNetDefineHash.FindStringSubmatch(text); m != nil {
 		src.netDefineSHA = m[1]

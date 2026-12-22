@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -66,8 +67,10 @@ type masterDifferences struct {
 	samples  []masterDifference
 	maxValue int
 	// all keeps every difference with its full values, for correction mode, which matches each one exactly.
-	keepAll bool
-	all     []masterDifference
+	keepAll   bool
+	all       []masterDifference
+	stream    *json.Encoder
+	streamErr error
 }
 
 func newMasterDifferences() *masterDifferences {
@@ -83,6 +86,9 @@ func (d *masterDifferences) add(x masterDifference) {
 	}
 	if d.keepAll && len(d.all) <= masterCorrectionDifferenceLimit {
 		d.all = append(d.all, x)
+	}
+	if d.stream != nil && d.streamErr == nil {
+		d.streamErr = d.stream.Encode(x)
 	}
 	class := x.Layer + "/" + x.Class
 	d.counts[class] += x.Count
@@ -988,6 +994,8 @@ type masterEquivalenceOptions struct {
 	// KeepDifferences lists every difference in full in the report (always in correction mode): the review step that
 	// turns a candidate's differences into a correction declaration reads them.
 	KeepDifferences bool
+	// Stream full version deltas without retaining them in memory or authorizing any differences.
+	Stream *json.Encoder
 }
 
 // masterExpectation declares one planned difference. In refactor mode only the schema and data layers can be declared,
@@ -1164,6 +1172,7 @@ func runMasterEquivalence(oldPath, newPath string, options masterEquivalenceOpti
 	}
 	d := newMasterDifferences()
 	d.keepAll = options.Mode == masterModeCorrection || options.KeepDifferences
+	d.stream = options.Stream
 	oldDB, _, _, err := openFileMasterDatabase(oldPath)
 	if err != nil {
 		return report, fmt.Errorf("open old Master: %w", err)
@@ -1260,6 +1269,9 @@ func runMasterEquivalence(oldPath, newPath string, options masterEquivalenceOpti
 		report.SemanticDigest = hex.EncodeToString(semantic.Sum(nil))
 	}
 	report.Counts, report.Objects, report.Samples = d.counts, d.objects, d.samples
+	if d.streamErr != nil {
+		return report, fmt.Errorf("write Master differences: %w", d.streamErr)
+	}
 	if d.keepAll {
 		if len(d.all) > masterCorrectionDifferenceLimit {
 			return report, fmt.Errorf("more than %d differences: too many to list (and no data correction)", masterCorrectionDifferenceLimit)
@@ -1389,6 +1401,8 @@ func readMasterExpectations(path string) (masterExpectationFile, error) {
 //	WWLOGS_MASTER_EQUIVALENCE_LOCALES  optional comma-separated subset of the Master locales (default: all five)
 //	WWLOGS_MASTER_EQUIVALENCE_MODE     "report" writes the report, with every difference in full, without failing (the
 //	                                   review step before a correction declaration, or a game update's delta)
+//	                                   "stream" writes full differences separately to differences.jsonl, with the
+//	                                   same review semantics and bounded in-memory samples for large updates
 func TestMasterEquivalenceCollector(t *testing.T) {
 	oldPath, newPath, out := os.Getenv("WWLOGS_MASTER_EQUIVALENCE_OLD"), os.Getenv("WWLOGS_MASTER_EQUIVALENCE_NEW"), os.Getenv("WWLOGS_MASTER_EQUIVALENCE_OUT")
 	if oldPath == "" || newPath == "" || out == "" {
@@ -1410,8 +1424,29 @@ func TestMasterEquivalenceCollector(t *testing.T) {
 		}
 		options.Mode, options.Corrections, options.Expectations = file.Mode, file.Corrections, file.Allow
 	}
-	options.KeepDifferences = os.Getenv("WWLOGS_MASTER_EQUIVALENCE_MODE") == "report"
+	mode := os.Getenv("WWLOGS_MASTER_EQUIVALENCE_MODE")
+	options.KeepDifferences = mode == "report"
+	var stream *os.File
+	var buffer *bufio.Writer
+	if mode == "stream" {
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		stream, err = os.OpenFile(filepath.Join(out, "differences.jsonl"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buffer = bufio.NewWriter(stream)
+		options.Stream = json.NewEncoder(buffer)
+	}
 	report, err := runMasterEquivalence(oldPath, newPath, options)
+	if stream != nil {
+		flushErr, closeErr := buffer.Flush(), stream.Close()
+		if flushErr != nil || closeErr != nil {
+			t.Fatalf("write differences: flush %v, close %v", flushErr, closeErr)
+		}
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1419,7 +1454,7 @@ func TestMasterEquivalenceCollector(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("checked %v; %s", report.Checked, masterEquivalenceSummary(report))
-	if os.Getenv("WWLOGS_MASTER_EQUIVALENCE_MODE") == "report" {
+	if mode == "report" || mode == "stream" {
 		return
 	}
 	if !report.Equivalent {

@@ -125,20 +125,34 @@ export function modeText(mode: HistoryMode | undefined, t: Translate): string | 
 }
 
 /** One content layer as text: its dimension and name, or its dimension and how many values the History cannot choose from. */
-export function contentLayerText(layer: HistoryContentLayer, t: Translate): string {
-  const label = t(`contentLayer.${layer.dimension}`)
+export function contentLayerText(layer: HistoryContentLayer, t: Translate, system?: string): string {
+  const label = t(layer.dimension === "role" && system === "role-teaching" ? "contentLayer.teachingRole" : `contentLayer.${layer.dimension}`)
   if (layer.state === "RUNTIME_DEPENDENT") return t("contentLayerOpen", { label, n: layer.candidates ?? 0 })
   return t("contentLayerValue", { label, name: layer.name ?? "" })
 }
 
-/**
- * The stage text of an instance: its own stage name, else its named content layers, each labelled with its dimension so
- * that no other layer reads as the stage; undefined when neither exists.
- */
-export function stageText(name: HistoryName, content: HistoryContent | undefined, t: Translate): string | undefined {
-  if (name.name) return name.name
+/** Trial and training maps can be shared by different characters. Prefer only a confirmed role and lesson. */
+export function stageLabel(name: HistoryName, content: HistoryContent | undefined, t: Translate) {
   const layers = namedContentLayers(content)
-  return layers.length ? layers.map(layer => contentLayerText(layer, t)).join(" · ") : undefined
+  const role = layers.find(layer => layer.dimension === "role" && layer.status === "VERIFIED")
+  if (role && (content?.system === "role-trial" || content?.system === "role-teaching")) {
+    const lesson = layers.find(layer => layer.dimension === "stage" && layer.status === "VERIFIED")
+    const parts = [contentLayerText(role, t, content.system)]
+    if (lesson?.name && content.system === "role-teaching") parts.push(lesson.name)
+    const text = parts.join(" · ")
+    return { text, title: name.name ? text + "\n" + t("stageMapNote", { name: name.name }) : text, correlated: false }
+  }
+  if (name.name || !layers.length) return undefined
+  return {
+    text: layers.map(layer => contentLayerText(layer, t, content?.system)).join(" · "),
+    title: t("stageContentNote"),
+    correlated: layers.some(layer => layer.status !== "VERIFIED"),
+  }
+}
+
+/** Library and career filters use the same label as the encounter row. */
+export function stageText(name: HistoryName, content: HistoryContent | undefined, t: Translate): string | undefined {
+  return stageLabel(name, content, t)?.text ?? name.name
 }
 
 export type HistoryEncounterState = "open" | "finished" | "abandoned"
