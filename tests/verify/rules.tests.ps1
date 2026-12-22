@@ -99,10 +99,16 @@ try {
     Assert-That ($problems.Count -eq 1 -and $problems[0] -eq 'TestTrackedMasterSatisfiesItsContract did not run (Public)') 'a check that did not run fails the private Master checks'
 
     # Golden coverage: every required capture of the registry ran from its pinned file, checked facts and passed.
-    $registry = '{"captures":[{"name":"LIVE_A","sha256":"aa","required":true},{"name":"LIVE_B","required":false}]}' | ConvertFrom-Json
-    $coverage = { param($captures) ([ordered]@{ captures = $captures } | ConvertTo-Json -Depth 4 | ConvertFrom-Json) }
+    $registry = '{"gameVersion":"4.0","captures":[{"name":"LIVE_A","sha256":"aa","required":true},{"name":"LIVE_B","required":false}]}' | ConvertFrom-Json
+    $coverage = { param($captures) ([ordered]@{ gameVersion = $registry.gameVersion; captures = $captures } | ConvertTo-Json -Depth 4 | ConvertFrom-Json) }
     $ok = & $coverage @(@{ name = 'LIVE_A__capture.pcap'; sha256 = 'aa'; facts = @{ effect = 3 }; passed = $true })
     Assert-That (@(Test-VerifyGoldenCoverage $registry $ok).Count -eq 0) 'a corpus that ran the required Golden capture passes'
+    foreach ($version in @('3.8', '')) {
+        $stale = & $coverage $ok.captures
+        $stale.gameVersion = $version
+        $problems = @(Test-VerifyGoldenCoverage $registry $stale)
+        Assert-That ($problems.Count -eq 1 -and $problems[0] -like '*coverage*game version*') 'stale or unversioned Golden evidence fails even with the pinned capture'
+    }
     foreach ($case in @(
             @{ Name = 'absent'; Captures = @(@{ name = 'LIVE_B__capture.pcap'; sha256 = 'bb'; facts = @{ effect = 1 }; passed = $true }); Want = 'was not executed' },
             @{ Name = 'another file'; Captures = @(@{ name = 'LIVE_A__capture.pcap'; sha256 = 'cc'; facts = @{ effect = 3 }; passed = $true }); Want = 'ran from another file' },
@@ -112,7 +118,7 @@ try {
         $problems = @(Test-VerifyGoldenCoverage $registry (& $coverage $case.Captures))
         Assert-That ($problems.Count -eq 1 -and $problems[0] -like "*$($case.Want)*") "a required Golden capture that is $($case.Name) fails the corpus"
     }
-    $none = '{"captures":[{"name":"LIVE_B","required":false}]}' | ConvertFrom-Json
+    $none = '{"gameVersion":"4.0","captures":[{"name":"LIVE_B","required":false}]}' | ConvertFrom-Json
     Assert-That (@(Test-VerifyGoldenCoverage $none $ok).Count -eq 1) 'a registry that requires no capture fails'
 
     # Verdicts and exit codes. Only PASS counts as passed; Maintainer never passes with a skip and never becomes Public.

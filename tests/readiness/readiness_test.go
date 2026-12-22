@@ -425,6 +425,25 @@ func TestGateFailsRetiredProtocolLayer(t *testing.T) {
 	wantStatus(t, run(t, baseInputs(t)), "protocol.single-native-decoder", readiness.StatusPass)
 }
 
+// Correct capture hashes cannot establish which game version produced the coverage.
+func TestGateRejectsGoldenCoverageFromAnotherVersion(t *testing.T) {
+	for _, version := range []string{"0.0", ""} {
+		in := baseInputs(t)
+		passingEvidence(t, &in)
+		data, err := os.ReadFile(in.GoldenCoverage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var coverage map[string]any
+		if err := json.Unmarshal(data, &coverage); err != nil {
+			t.Fatal(err)
+		}
+		coverage["gameVersion"] = version
+		writeJSON(t, in.GoldenCoverage, coverage)
+		wantFail(t, run(t, in), "verification.golden-coverage", "the Golden coverage is for game version")
+	}
+}
+
 // Failure injection 7: a required Golden capture did not run, ran without facts, failed, or ran from another file.
 func TestGateFailsUnexecutedRequiredGolden(t *testing.T) {
 	const capture = "LIVE_20261113_224240"
