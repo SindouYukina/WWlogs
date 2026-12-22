@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { contentLayerText, modeText, namedContentLayers, shownContentLayers, stageText, type HistoryContent, type HistoryMode, type HistoryName } from "@/lib/history"
+import { contentLayerText, modeText, shownContentLayers, stageLabel, type HistoryContent, type HistoryMode, type HistoryName } from "@/lib/history"
 import { LinkedName } from "./HistoryAnalysis"
 
 // Where an encounter was fought, as every History view names it. Go resolves the kind of play, the stage name and the
@@ -23,17 +23,13 @@ export function ModeName({ mode, known = true }: { mode: HistoryMode | undefined
   return <span data-mode-kind={mode.kind}><LinkedName name={{ name: text, status: mode.status }} fallback={t("unidentified")} title={t("correlatedNote")} /></span>
 }
 
-/**
- * The stage: its own name; without one, the content layers Go named, each with its dimension; else the plain word with the
- * raw instance ID.
- */
+/** Show the selected content label or the original map with its evidence status and raw ID fallback. */
 export function StageName({ name, content, instanceId, known = true }: { name: HistoryName; content?: HistoryContent; instanceId?: number; known?: boolean }) {
   const { t } = useTranslation("history")
   if (!known) return <span className="ww-history-unknown">{t("unidentified")}</span>
-  const text = name.name ? undefined : stageText(name, content, t)
-  if (text) {
-    const correlated = namedContentLayers(content).some(layer => layer.status !== "VERIFIED")
-    return <span className="ww-truncate" data-field="stage-content" title={t("stageContentNote")}>{text}{correlated && <span className="ww-history-mark" title={t("correlatedNote")} aria-label={t("correlatedNote")}>≈</span>}</span>
+  const label = stageLabel(name, content, t)
+  if (label) {
+    return <span className="ww-truncate" data-field="stage-content" title={label.title}>{label.text}{label.correlated && <span className="ww-history-mark" title={t("correlatedNote")} aria-label={t("correlatedNote")}>≈</span>}</span>
   }
   return <LinkedName name={name} fallback={t("unidentified")} id={instanceId} title={t("correlatedNote")} />
 }
@@ -44,7 +40,7 @@ export function ContentLayers({ content }: { content?: HistoryContent }) {
   const layers = shownContentLayers(content)
   if (!layers.length) return <span className="ww-history-unknown">—</span>
   return <span data-field="content-layers">{layers.map((layer, index) => <span key={layer.dimension} data-dimension={layer.dimension} data-state={layer.state}>
-    {index > 0 && " · "}{contentLayerText(layer, t)}
+    {index > 0 && " · "}{contentLayerText(layer, t, content?.system)}
     {layer.state === "RUNTIME_DEPENDENT" && <span className="ww-history-mark" title={t("contentLayerOpenNote")} aria-label={t("contentLayerOpenNote")}>?</span>}
     {layer.status === "CORRELATED" && <span className="ww-history-mark" title={t("correlatedNote")} aria-label={t("correlatedNote")}>≈</span>}
   </span>)}</span>

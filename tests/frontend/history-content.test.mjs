@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { contentLayerText, modeText, namedContentLayers, shownContentLayers, stageText } from "../../frontend/src/lib/history.ts"
+import { contentLayerText, modeText, namedContentLayers, shownContentLayers, stageLabel, stageText } from "../../frontend/src/lib/history.ts"
 
 // How the History views label what Go resolved about an encounter's instance (internal/desktop/history.go): the kind of
 // play, the stage name and the content layers. Go decides every state; these helpers only choose the words.
@@ -33,9 +33,10 @@ test("a content system without a game name is labelled as a WWlogs classificatio
   for (const locale of manifest.supportedLocales) {
     const t = translator(locale)
     const resources = history(locale)
-    for (const system of ["wheel-tower", "boss-rush", "tower-defense", "role-trial"]) {
+    for (const system of ["wheel-tower", "boss-rush", "tower-defense", "role-trial", "mecha-sync", "red-name-boss"]) {
       const label = modeText({ kind: "content_system", system, status: "VERIFIED" }, t)
       assert.equal(label, resources.contentSystem[system], `${locale} ${system}`)
+      assert.notEqual(label, resources.contentSystemOther, `${locale} ${system}`)
       assert.ok(label && !label.startsWith("contentSystem"), `${locale} ${system}`)
     }
     // A system the bundled resources do not label yet still reads as other content, never as a raw key.
@@ -47,6 +48,20 @@ test("a content system without a game name is labelled as a WWlogs classificatio
   assert.equal(modeText({ kind: "category", name: "逆境深塔", status: "VERIFIED" }, t), "逆境深塔")
   assert.equal(modeText({ status: "UNKNOWN" }, t), undefined)
   assert.equal(modeText(undefined, t), undefined)
+})
+
+test("combat activity and boss titles stay separate from WWlogs classifications", () => {
+  const t = translator("zh-TW")
+  for (const [system, dimension, title] of [
+    ["mecha-sync", "activity", "戰域交鋒"],
+    ["red-name-boss", "stage", "壓力測試"],
+  ]) {
+    const label = modeText({ kind: "content_system", system, status: "VERIFIED" }, t)
+    assert.notEqual(label, title)
+    const layers = [{ dimension, name: title, state: "OFFICIAL", status: "VERIFIED" }]
+    assert.equal(stageText({}, { system, layers }, t), contentLayerText(layers[0], t))
+    assert.equal(stageText({ name: "伴夢逐浪" }, { system, layers }, t), "伴夢逐浪")
+  }
 })
 
 test("a WWlogs label never repeats a game's category name", () => {
@@ -81,6 +96,28 @@ test("the stage is the stage name; without one, the named content layers stand i
   assert.equal(stageText({ status: "UNKNOWN" }, trial, t), "試用角色：莉莉")
   assert.equal(stageText({ status: "UNKNOWN" }, { system: "boss-rush", layers: [{ dimension: "stage", state: "NO_OFFICIAL_NAME" }] }, t), undefined)
   assert.equal(stageText({ status: "UNKNOWN" }, undefined, t), undefined)
+})
+
+test("confirmed trial and teaching roles precede borrowed map names only in the matching systems", () => {
+  const map = { name: "桃祈角色試用副本", status: "VERIFIED" }
+  const role = { dimension: "role", name: "安娜", state: "OFFICIAL", status: "VERIFIED" }
+  const lesson = { dimension: "stage", name: "單人教學", state: "OFFICIAL", status: "VERIFIED" }
+  for (const locale of manifest.supportedLocales) {
+    const t = translator(locale)
+    const trial = stageLabel(map, { system: "role-trial", layers: [role] }, t)
+    assert.equal(trial.text, contentLayerText(role, t))
+    assert.ok(trial.title.includes(map.name) && !trial.text.includes(map.name))
+    const teaching = stageLabel(map, { system: "role-teaching", layers: [lesson, role] }, t)
+    assert.equal(stageText(map, { system: "role-teaching", layers: [lesson, role] }, t), teaching.text)
+    assert.ok(teaching.title.includes(map.name))
+    assert.equal(teaching.text, contentLayerText(role, t, "role-teaching") + " · " + lesson.name)
+    assert.notEqual(contentLayerText(role, t, "role-teaching"), trial.text)
+    assert.equal(teaching.correlated, false)
+    for (const change of [{ status: "CORRELATED" }, { state: "RUNTIME_DEPENDENT" }, { name: "" }]) {
+      assert.equal(stageLabel(map, { system: "role-teaching", layers: [lesson, { ...role, ...change }] }, t), undefined)
+    }
+    assert.equal(stageLabel(map, { system: "other", layers: [role] }, t), undefined)
+  }
 })
 
 test("the History views name modes and stages through the shared components only", () => {

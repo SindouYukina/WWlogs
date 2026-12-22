@@ -10,7 +10,7 @@ import (
 
 // The content model of the Master, for display only. content_context lists the static contexts of an instance in a content
 // system: one row for each context the game's data allows, with one column per dimension (activity, season, cycle, series,
-// stage, difficulty, mode) naming an entry of the same system and dimension, and the trial character of a role trial.
+// stage, difficulty, mode) naming an entry of the same system and dimension, and the character of a trial or lesson.
 // content_system names a system by its Adventure Guide category, or says the game names no system; content_entry says
 // whether an entry has official names (content_entry_locale), is approved to have none (NO_OFFICIAL_NAME), or has a name
 // source not decided yet (UNRESOLVED). A dimension a context leaves NULL is not modelled for that context; it never means
@@ -38,10 +38,10 @@ const (
 	ContentLayerRuntimeDependent ContentLayerState = "RUNTIME_DEPENDENT"
 )
 
-// contentDimensions are the dimension columns of content_context in display order, then the trial character.
+// contentDimensions are the dimension columns of content_context in display order, then the character.
 var contentDimensions = []string{"activity", "season", "cycle", "series", "stage", "difficulty", "mode"}
 
-// contentRoleDimension is the layer of the trial character (content_context.role_id), named by the role's own name.
+// contentRoleDimension names a trial or teaching character. It does not attribute damage to that role.
 const contentRoleDimension = "role"
 
 // ContentLayer is one dimension of an instance's content in a locale.
@@ -256,7 +256,7 @@ func contentLayer(dimension string, entries []contentEntry) ContentLayer {
 	return layer
 }
 
-// contentRoleLayerLocked names the trial character of the contexts by its own role name (Resolve "role").
+// contentRoleLayerLocked uses the character's own name (Resolve "role") independent of the instance map.
 func (r *DisplayResolver) contentRoleLayerLocked(ctx context.Context, roles []string, locale string) (ContentLayer, error) {
 	entries := make([]contentEntry, 0, len(roles))
 	var roleID uint64

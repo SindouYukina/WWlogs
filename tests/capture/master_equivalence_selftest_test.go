@@ -173,6 +173,51 @@ func masterLayerCount(r masterEquivalenceReport, layer string) int {
 	return n
 }
 
+func TestMasterEquivalenceStreamRetainsDifferencesAndFailsOnWriteError(t *testing.T) {
+	base := buildEquivalenceFixture(t)
+	candidate := filepath.Join(t.TempDir(), "changed.db")
+	copyMasterFile(t, base, candidate)
+	execMasterSQL(t, candidate, []string{"UPDATE instancedungeon_locale SET name='changed'"})
+	options := defaultMasterEquivalenceOptions()
+	options.Locales = []string{"zh-TW"}
+	var output strings.Builder
+	options.Stream = json.NewEncoder(&output)
+	report, err := runMasterEquivalence(base, candidate, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Equivalent || len(report.Differences) != 0 || report.Counts["display/name-changed"] == 0 {
+		t.Fatalf("streaming changed equivalence or retained the full delta: %v", report.Counts)
+	}
+	counts := make(map[string]int)
+	for _, line := range strings.Split(strings.TrimSpace(output.String()), "\n") {
+		var diff masterDifference
+		if err := json.Unmarshal([]byte(line), &diff); err != nil {
+			t.Fatal(err)
+		}
+		counts[diff.Layer+"/"+diff.Class] += diff.Count
+	}
+	if len(counts) != len(report.Counts) {
+		t.Fatalf("streamed classes %v, want %v", counts, report.Counts)
+	}
+	for key, n := range report.Counts {
+		if counts[key] != n {
+			t.Errorf("%s: streamed %d, expected %d", key, counts[key], n)
+		}
+	}
+	file, err := os.CreateTemp(t.TempDir(), "closed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	options.Stream = json.NewEncoder(file)
+	if _, err := runMasterEquivalence(base, candidate, options); err == nil || !strings.Contains(err.Error(), "write Master differences") {
+		t.Fatalf("write failure was not reported: %v", err)
+	}
+}
+
 func TestMasterEquivalenceHarnessDetectsEveryRegressionClass(t *testing.T) {
 	base := buildEquivalenceFixture(t)
 	dir := t.TempDir()

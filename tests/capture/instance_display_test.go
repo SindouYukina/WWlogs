@@ -17,7 +17,7 @@ import (
 //	8          InstType 1 (BigWorldInstance)                                  open world
 //	20016..24  content system tower-of-adversity (category 5); DungeonDetection 20010008/9 -> entrance 89 -> list
 //	           names the same category                                        逆境深塔
-//	5067       DungeonDetection 20010560 SubDungeonId, Secondary 6               角色教學 (Lily's tutorial)
+//	5067       role-teaching and DungeonDetection 20010560 agree on category 6    角色教學 (Lily's tutorial)
 //	3925       content system tactical-hologram (category 61); SilentAreaDetection 30020022..24 -> entrance 3925 ->
 //	           list names the same category                                   全像戰略
 //	210404021  SilentAreaDetection 30010030 DungeonId (namespace not shown)      無音清剿 (Secondary 22), CORRELATED
@@ -44,7 +44,7 @@ func TestInstanceModeOfTheBuild31Instances(t *testing.T) {
 		{20016, InstanceModeCategory, "逆境深塔", "VERIFIED", "content"},
 		{20019, InstanceModeCategory, "逆境深塔", "VERIFIED", "content"},
 		{20024, InstanceModeCategory, "逆境深塔", "VERIFIED", "content"},
-		{5067, InstanceModeCategory, "角色教學", "VERIFIED", "sub_dungeon"},
+		{5067, InstanceModeCategory, "角色教學", "VERIFIED", "content"},
 		{3925, InstanceModeCategory, "全像戰略", "VERIFIED", "content"},
 		{210404021, InstanceModeCategory, "無音清剿", "CORRELATED", "silent_area_dungeon"},
 		{40286, InstanceModeCategory, "冥歌海墟", "VERIFIED", "content"},

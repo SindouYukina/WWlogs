@@ -49,82 +49,22 @@ type semanticSkillFact struct {
 	showID  bool
 }
 
-// The golden corpus of the current game version (Global 3.8.9, 2026-11-12). LIVE_20261112_110155 is a real capture of
-// one fight of role 1409 and one of a trial team: the new role 1512 (TrialRoleInfo 15127004) with trial roles 13117004
-// and 13127004. SYNTH-MISSED-LOGIN-RELOGIN-3.8 is the missed-login traffic of LIVE_20261112_105901 followed by that
-// capture's relogin, so it must show the same facts. The facts are cross-checked outside the product's combat decoders
-// (research/runs/2026-11-12/v0.7.0-3.8-compatibility): every damage value against the generic schema decode and the
-// targets' server Life attribute, attacker and target against the request, stacks against the effect messages, and
-// names against the client's skill tables. The Global 3.7 facts are kept there too; those captures are no longer decoded.
-var currentGoldenCaptures = []string{"LIVE_20261112_110155", "SYNTH-MISSED-LOGIN-RELOGIN-3.8"}
+// Global 4.0.8, the owner-selected 2026-12-22 combat capture. Previous protocol
+// corpora and their provenance are preserved with the corresponding releases.
+const global408Capture = "LIVE_20261222_124419"
 
-// build29LiveCapture is the owner's Build 29 LIVE acceptance capture of Global 3.8.9 (2026-11-13): six attempts at one
-// challenge, each opened by its own JoinSceneNotify and CountDownChallenge; the first five with roles 1102, 1312 and the
-// owned role 1512, the sixth with 1209, 1409 and 1508. Its facts are checked outside the product's combat decoders
-// (research/runs/2026-11-13/v0.7.0-live-3.8.9-archival): all 777 damage responses against the generic schema decode and
-// their requests, each encounter re-added from the schema Damage between consecutive JoinSceneNotify frames with the
-// direction taken from the server's EntityType, every target Life step explained, and stacks from the effect messages.
-const build29LiveCapture = "LIVE_20261113_003512"
-
-// build28LiveCapture is the owner's Build 28 LIVE capture of Global 3.8.9 (2026-11-12, 23:07-23:57): 30 encounters in 14
-// scene windows, roles 1102, 1409 and 1508 for most of them, then 1311, 1312 and 1512 and trial teams. About a fifth of its
-// confirmed damage came in standalone CombatReceivePackNotify responses, which made it the decisive sample for reading
-// both containers. Its facts are checked outside the product's combat decoders
-// (research/runs/2026-11-13/v0.7.0-damage-completeness): all 3,715 responses of both containers against the generic
-// schema decode and their requests, the direction of every confirmed result against the server's EntityType, every
-// attacker against the role entities of the server's JoinSceneNotify and EntityAddNotify, every non-zero ChangeLife
-// against an equal step of its target's Life, and each encounter against the local player's battle intervals from the
-// server's own PlayerBattleStateChangeNotify, cut at every JoinSceneNotify.
-const build28LiveCapture = "LIVE_20261112_230754"
-
-// build31LiveCapture is the owner's Build 31 LIVE capture of Global 3.8.9 (2026-11-13, 22:42-23:33): 18 encounters in the
-// Tower of Adversity (V1-x-y), the Whimpering Wastes' Endless Torrents halves, a Tactical Hologram, a Tacet field, Lily's
-// character tutorial and the open world, with roles 1102, 1311, 1312, 1505 and 1512 among others. It is the first capture
-// in which the client's combat RequestId counter wraps (after 46,399 combat requests), and the first with Lily's statuses
-// that the HUD draws without an arrow. Its facts are checked outside the product's decoders
-// (research/runs/2026-11-14/v0.7.0-build31-live-findings).
-const build31LiveCapture = "LIVE_20261113_224240"
-
-// currentGoldenFacts states the same facts for each capture of the golden corpus.
-func currentGoldenFacts[T any](facts func(capture string) []T) []T {
-	var all []T
-	for _, capture := range currentGoldenCaptures {
-		all = append(all, facts(capture)...)
-	}
-	return all
+// The generic CombatPushData decode identifies each holder from the server's
+// role entities, then joins ApplyGameplayEffectPush and BuffStackCountPush
+// by holder and handle. Type 2 cues with an icon but no arrow parameter are
+// visible neutral effects. The three-stack cue has direction 1.
+var semanticEffectFacts = []semanticEffectFact{
+	{global408Capture, 1512310003, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
+	{global408Capture, 1512999015, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
+	{global408Capture, 2002205502, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
+	{global408Capture, 1312010013, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityBuff},
+	{global408Capture, 800100008342, EffectPolarityBuff, EffectTargetTeam, 3, EffectPolarityBuff},
+	{global408Capture, 800100008344, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityBuff},
 }
-
-var semanticEffectFacts = append(currentGoldenFacts(func(capture string) []semanticEffectFact {
-	return []semanticEffectFact{
-		// Monster Glacio a monster puts on the local player (ApplyGameplayEffectPush, StackCount 1).
-		{capture, 10010000, EffectPolarityDebuff, EffectTargetTeam, 1, ""},
-		// Aero Erosion role 1409 puts on a monster: OrderApplyBuffRequest from bullet 1409004021, then
-		// ApplyGameplayEffectNotify on the monster with StackCount 1.
-		{capture, 10041000, EffectPolarityDebuff, EffectTargetEnemy, 1, ""},
-	}
-}),
-	// In encounter 6 role 1409 stacks Aero Erosion on the boss to 8 and role 1508 effect 10061000 to 6, both above the
-	// buff table's StackLimitCount 3: ApplyGameplayEffectNotify opens each handle on the monster (EntityType 2) and
-	// BuffStackCountNotify on that handle raises NewStackCount. Both buffs have a type 2 HUD cue with the same direction
-	// parameter.
-	semanticEffectFact{build29LiveCapture, 10041000, EffectPolarityDebuff, EffectTargetEnemy, 8, ""},
-	semanticEffectFact{build29LiveCapture, 10061000, EffectPolarityDebuff, EffectTargetEnemy, 6, ""},
-	// Statuses the HUD draws with their icon and without an arrow, listed in the first row as neutral cells. The game draws
-	// them (Global 3.8.9: type 2 or 24 cues with a Path and an empty Parameters vector in the client data;
-	// BuffItem.Activate draws the icon and only an arrow for "1" or "2"). In the capture they come in the local client's
-	// own ApplyGameplayEffectPush, checked outside the product's effect decoder
-	// (work/tools/combat-audit/live-build31/client_status_crosscheck.py): holder by CombatCommon.EntityId against the role entities of the
-	// server's JoinSceneNotify and EntityAddNotify, stacks from the apply and BuffStackCountPush.NewStackCount on the same
-	// HandleId, instigator role 1512. 1512310003 is on teammates 1311 and 1312 (stack 2 at most), 1512999015 on Lily
-	// herself, 2002205502 on every team member, 1512800104 on the local player's PlayerEntity (EntityType 11, which
-	// RoleBuffView reads too; stack 4 at most), and Xin's 1311400007 and 1311400008 on Xin.
-	semanticEffectFact{build31LiveCapture, 1512310003, EffectPolarityBuff, EffectTargetTeam, 2, EffectPolarityNeutral},
-	semanticEffectFact{build31LiveCapture, 1512800104, EffectPolarityBuff, EffectTargetTeam, 4, EffectPolarityNeutral},
-	semanticEffectFact{build31LiveCapture, 1512999015, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
-	semanticEffectFact{build31LiveCapture, 2002205502, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
-	semanticEffectFact{build31LiveCapture, 1311400007, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
-	semanticEffectFact{build31LiveCapture, 1311400008, EffectPolarityBuff, EffectTargetTeam, 1, EffectPolarityNeutral},
-)
 
 // Effects that must never be listed: logic flags and refresh-period modifiers the game draws no buff-bar item for. Role
 // statuses whose HUD cue carries no direction were listed here until 2026-11-14; the game draws them without an arrow,
@@ -136,31 +76,16 @@ var semanticNeverListed = map[uint64]string{
 	3098:       "fall damage immunity",
 }
 
-var semanticSkillFacts = append(currentGoldenFacts(func(capture string) []semanticSkillFact {
-	return []semanticSkillFact{
-		{capture, 1409, 1409021, "VERIFIED", "official", "此劍，為潮水的過去", false},
-		// Trial roles name their rows through their parent role (TrialRoleInfo.ParentId): every DamageId of these rows
-		// is listed by a UI skill of the parent, and starts with the parent's RoleId.
-		{capture, 13127004, 1312031, "VERIFIED", "official", "攏傘形·閃裂", false},
-		{capture, 13127004, 1312050, "DERIVED", "damage_list", "暝傘形·重鎖獄瘴", true},
-		{capture, 13117004, 13111302, "DERIVED", "damage_list", "乘興一顧", true},
-		{capture, 15127004, 15124104, "DERIVED", "damage_list", "花滿夢土", true},
-		{capture, 15127004, 15124103, "DERIVED", "damage_list", "花滿夢土", true},
-		{capture, 15127004, 15124002, "DERIVED", "damage_list", "夢愈淨瑕", true},
-		{capture, 15127004, 15126001, "DERIVED", "damage_list", "幻夢調和", true},
-		{capture, 15127004, 15129001, "DERIVED", "damage_list", "綺夢綻香", true},
-		{capture, 15127004, 15128001, "DERIVED", "damage_list", "墜於幻夢搖籃", true},
-		{capture, 15127004, 20015301, "DERIVED", "echo", "解形煞", true},
-	}
-}),
-	// Lily's (role 1512) skill IDs the Build 31 capture adds to the corpus, owned and in her character tutorial (trial
-	// role 100668, TrialRoleInfo.ParentId 1512). Each row's DamageId is listed by exactly one UI skill of role 1512 in the
-	// 3.8.9 client's skill tables (skill_damage_ref): 151280022 only by 1006306, 151250032 only by 1006307, 151260012 only
-	// by 1006301, whose official names these are. No hit of hers in the capture lacks a SkillId except effect healing.
-	semanticSkillFact{build31LiveCapture, 1512, 15129002, "DERIVED", "damage_list", "綺夢綻香", true},
-	semanticSkillFact{build31LiveCapture, 1512, 15124202, "DERIVED", "damage_list", "花滿夢土", true},
-	semanticSkillFact{build31LiveCapture, 100668, 15124201, "DERIVED", "damage_list", "夢愈淨瑕", true},
-)
+// DamageContext identifies the skill at each hit. The first two skills have
+// their own zh-TW descriptions. Damage IDs 151250022 and 151240011/21/22
+// resolve to UI skills 1006307 and 1006301 respectively, not to direct names.
+var semanticSkillFacts = []semanticSkillFact{
+	{global408Capture, 1312, 1312031, "VERIFIED", "official", "攏傘形·閃裂", false},
+	{global408Capture, 1312, 1312011, "VERIFIED", "official", "攏傘形", false},
+	{global408Capture, 1512, 15124103, "DERIVED", "damage_list", "花滿夢土", true},
+	{global408Capture, 1512, 15124002, "DERIVED", "damage_list", "夢愈淨瑕", true},
+	{global408Capture, 1512, 15124001, "DERIVED", "damage_list", "夢愈淨瑕", true},
+}
 
 // semanticNoSkillFact is what a capture's confirmed damage without a SkillId must show for one role. The damage and event
 // counts stay exactly the no-SkillId damage of the capture: a name never moves a hit out of the bucket.
@@ -177,147 +102,28 @@ var semanticNoSkillFacts = []semanticNoSkillFact{}
 
 // semanticCompletenessFact is what one encounter must report about its own damage.
 type semanticCompletenessFact struct {
-	capture       string
-	sequence      uint64
-	total         int64
-	vehicle       int64
-	unknownDamage int64
-	unknownEvents uint64
-	// status is the negative-status damage the server executed through the scene's combat entity (DamageExecuteNotify,
-	// DamageId of an AbnormalDamageConfig column) and the product credits to a role (negative_status_credit.go): in this
-	// corpus all of it to role 1409, which applied every executing status instance and every InvokePeriod that forced one.
-	// statusTrigger is the part an InvokePeriod forced. The unassigned bucket of every encounter is empty.
-	status        int64
-	statusTrigger int64
+	capture               string
+	sequence              uint64
+	total                 int64
+	vehicle               int64
+	unknownDamage         int64
+	unknownEvents         uint64
+	status, statusTrigger int64
+	statusRole            uint64
+	outgoing, incoming    uint64
+	taken                 int64
+	roleDamage            map[uint64]int64
 }
 
-// negativeStatusRole is the role every negative-status result of the corpus is credited to.
-const negativeStatusRole = 1409
-
-// Encounter 1 is role 1409 with a motorcycle; encounter 2 is the trial team. The six monster-on-monster hits of the
-// capture (1,675) belong to neither encounter. Encounter 2 includes the 11 server responses (80,862) that arrive in a
-// standalone CombatReceivePackNotify; each answers a request with the same attacker and target and equals a step of its
-// target's Life. Until 2026-11-13 the decoder read responses only from CombatSendPackResponse and this fact was the
-// undercounted 514,319. The trial team's encounter spans three consecutive server battle intervals that the product's
-// re-entry rule joins (segment sums 128,702, 202,312 and 264,167).
-//
-// Server-executed damage (DamageExecuteNotify, counted since 2026-11-14) is in every total below. Each notified result is
-// checked outside the product's decoders (research/runs/2026-11-14/v0.7.0-damage-execute-notify-client-re,
-// work/experiments/combat/damage-execute-notify/push_audit.py and classify_pushes.py): its value is the generic schema decode's Damage; its
-// attacker is a role entity of the server's JoinSceneNotify FightRoleInfos or the scene's SceneInformation.SceneEntityId,
-// its target an EntityType 2 monster; no counted response explains it (no equal value on the target or equal attacker and
-// DamageId within 2 s whose Life step is not its own, and no notified DamageId ever appears in a client request); a
-// negative-status result's target holds a status instance of the executing extra effect type applied by a local role
-// (server ApplyGameplayEffectNotify, BuffStackCountNotify and BuffDurationNotify by handle) in a scene of the local player
-// alone; and every notified result with a ChangeLife has a Life step of its own after the responses take theirs. Here:
-// encounter 1 +6,379 (role 1409's DamageId 1000009900, 5,633, and one Aero Erosion tick, 746), encounter 2 +41,368 (trial
-// roles 13127004, 15127004 and 13117004, DamageId 1000009900).
-//
-// Role credit of the negative-status results (2026-11-14, research/runs/2026-11-14/v0.7.0-causal-damage-attribution,
-// corrected by research/runs/2026-11-14/v0.7.0-anomaly-attribution-verification; work/tools/combat-audit/causal-attribution/causal_audit.py
-// on the generic schema decode, independent of the product's decoders): every executing status instance on the target
-// (server ApplyGameplayEffectNotify by handle, the client's StackingType 2 shared instance) was created by role 1409's
-// entity and every one of its stack changes (BuffStackCountNotify.InstigatorId) names that entity; a result is a forced
-// execution when an instant InvokePeriod Buff (client extra effect 67) naming the status reached the same target within
-// 0.15 s before it and found the status instance alive (InvokePeriod.OnExecute forces only statuses present when it runs;
-// the 18 results whose InvokePeriod came before the instance's creation are that instance's on-creation execution, the
-// Build 38 audit and product counted them forced), with the InstigatorId of role 1409's entity; for Aero Erosion the
-// server also named the executing instance's InstigatorId at the execution itself (Buff 10040002, added by the status's
-// related extra effect with the instance as preceding Buff: a new echo, a stack or duration refresh of the alive echo, in
-// the result's frame or the next two) in 1,033 of its 1,047 results, always role 1409's entity; the other 14 results
-// killed their target (EntityLivingStatusNotify in the same frame), which then takes no echo. Of the 1,216 results
-// (12,946,888), 663 were forced (8,899,657), 170 the first execution of a new instance and 383 the instance's own period.
-// The product's per-result credit equals the audit for all 1,216 (work/tools/combat-audit/causal-attribution/compare_product.py).
-var semanticCompletenessFacts = append(append(currentGoldenFacts(func(capture string) []semanticCompletenessFact {
-	return []semanticCompletenessFact{
-		{capture, 1, 355025, 78716, 0, 0, 746, 0},
-		{capture, 2, 636549, 0, 0, 0, 0, 0},
-	}
-}),
-	// The six encounters of the Build 29 capture; every hit comes from a role entity, none from a vehicle, and each
-	// encounter is one scene window and one server battle interval. Encounter 6 includes two responses of role 1409 to
-	// the boss (71,224 and 41,208) that arrive in a standalone CombatReceivePackNotify. Notified results (see above) add
-	// 154,020 to encounter 6: role 1508's 61,803 and Aero Erosion 92,217 (30 ticks on statuses role 1409 applied; the
-	// research audit's fixed 3 s lifetime missed the live instance of one, the effect tracker's refreshed duration did not).
-	semanticCompletenessFact{build29LiveCapture, 1, 2239230, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build29LiveCapture, 2, 2661425, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build29LiveCapture, 3, 1290079, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build29LiveCapture, 4, 3558115, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build29LiveCapture, 5, 3039257, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build29LiveCapture, 6, 4181890, 0, 0, 0, 92217, 20622},
-),
-	// The 30 encounters of the Build 28 capture; every confirmed hit comes from a role entity, none from a vehicle.
-	// Encounters 3, 9, 16 and 17 each join consecutive server battle intervals by the product's re-entry rule (an empty
-	// interval lies inside encounter 9); the others are one interval each. The 69 hits of encounter 24 (trial roles
-	// 100605 and 100668) leave their targets' Life unchanged (ChangeLife 0), so only the generic decode and the requests
-	// check them. Standalone responses contribute to 15 of the encounters, 50,833,133 of them to encounter 15. Notified
-	// results (see above) add 10,158,976: 62 hits of roles 1508, 1505, 1311 and trial roles (2,492,752) and 636
-	// negative-status ticks (Aero Erosion 1001 and Spectro Frazzle 1005, 7,666,224) on statuses role 1409 applied; three
-	// Spectro Frazzle ticks of encounters 5, 14 and 15 (17,173) came while the status was refreshed in the same frame and
-	// removed seconds later.
-	semanticCompletenessFact{build28LiveCapture, 1, 168148, 0, 0, 0, 727, 0},
-	semanticCompletenessFact{build28LiveCapture, 2, 197195, 0, 0, 0, 9238, 0},
-	semanticCompletenessFact{build28LiveCapture, 3, 803095, 0, 0, 0, 22764, 0},
-	semanticCompletenessFact{build28LiveCapture, 4, 568753, 0, 0, 0, 27135, 0},
-	semanticCompletenessFact{build28LiveCapture, 5, 1662887, 0, 0, 0, 36596, 4875},
-	semanticCompletenessFact{build28LiveCapture, 6, 571466, 0, 0, 0, 8668, 0},
-	semanticCompletenessFact{build28LiveCapture, 7, 606702, 0, 0, 0, 13666, 0},
-	semanticCompletenessFact{build28LiveCapture, 8, 958964, 0, 0, 0, 9041, 0},
-	semanticCompletenessFact{build28LiveCapture, 9, 5237706, 0, 0, 0, 14724, 0},
-	semanticCompletenessFact{build28LiveCapture, 10, 2037906, 0, 0, 0, 38884, 3634},
-	semanticCompletenessFact{build28LiveCapture, 11, 6505727, 0, 0, 0, 58655, 21506},
-	semanticCompletenessFact{build28LiveCapture, 12, 2349349, 0, 0, 0, 12662, 0},
-	semanticCompletenessFact{build28LiveCapture, 13, 15504321, 0, 0, 0, 98061, 49127},
-	semanticCompletenessFact{build28LiveCapture, 14, 13224089, 0, 0, 0, 1299394, 1240086},
-	semanticCompletenessFact{build28LiveCapture, 15, 306611253, 0, 0, 0, 5943391, 5161686},
-	semanticCompletenessFact{build28LiveCapture, 16, 883756, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 17, 1289458, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 18, 775586, 0, 0, 0, 22457, 0},
-	semanticCompletenessFact{build28LiveCapture, 19, 801006, 0, 0, 0, 7659, 0},
-	semanticCompletenessFact{build28LiveCapture, 20, 776286, 0, 0, 0, 9425, 0},
-	semanticCompletenessFact{build28LiveCapture, 21, 777776, 0, 0, 0, 5999, 0},
-	semanticCompletenessFact{build28LiveCapture, 22, 781738, 0, 0, 0, 7605, 0},
-	semanticCompletenessFact{build28LiveCapture, 23, 786617, 0, 0, 0, 19473, 0},
-	semanticCompletenessFact{build28LiveCapture, 24, 40936, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 25, 207131, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 26, 51662, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 27, 789843, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 28, 805035, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 29, 778104, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build28LiveCapture, 30, 774638, 0, 0, 0, 0, 0},
-	// The 18 encounters the engine finished in the Build 31 capture (it discarded a 19th, sequence 18). Checked outside the
-	// product's combat decoders with work/tools/combat-audit/live-build31/completeness_audit_wrap.py on the generic schema decode: all 9,069
-	// responses of both containers keyed by their RequestId continued past the wrap of the client's counter and paired
-	// with the latest request of that RequestId; every value, attacker and target equal to the decode and the request; the
-	// direction from the server's EntityType; every outgoing attacker a role entity of the server's JoinSceneNotify or
-	// EntityAddNotify, with the role split equal per encounter, except the vehicle (EntityType 10, ConfigId 36000052) in
-	// encounters 17 and 19; 8,395 of the 8,397 results with a ChangeLife equal to a step of their target's Life (encounter
-	// 13, trial roles 100605 and 100668 in Lily's character tutorial, leaves Life unchanged); each encounter one server
-	// battle interval except 15 and 16, which join three consecutive intervals each by the re-entry rule. The counter
-	// wrapped during encounter 11 (frame 54844); until 2026-11-14 the product dropped the 675 results whose RequestId was
-	// used a second time, and encounters 11 to 19 read lower (encounter 12: 34,205,192). Notified results (see the note
-	// above build29LiveCapture's facts) add 8,995,667: 157 hits of local roles (3,807,966; 154 with a Life step of their
-	// own, 3 with Life unchanged) and 549 Aero Erosion ticks (5,187,701; 538 with a Life step) on statuses role 1409
-	// applied, the negativeStatus column. Before 2026-11-14 the facts excluded them (encounter 7: 9,177,422).
-	semanticCompletenessFact{build31LiveCapture, 1, 5510829, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 2, 5635117, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 3, 5976286, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 4, 11612715, 0, 0, 0, 1042266, 517050},
-	semanticCompletenessFact{build31LiveCapture, 5, 6187588, 0, 0, 0, 587199, 257413},
-	semanticCompletenessFact{build31LiveCapture, 6, 2700158, 0, 0, 0, 279397, 104988},
-	semanticCompletenessFact{build31LiveCapture, 7, 10122800, 0, 0, 0, 945378, 431418},
-	semanticCompletenessFact{build31LiveCapture, 8, 3998523, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 9, 3493921, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 10, 18459692, 0, 0, 0, 806830, 427078},
-	semanticCompletenessFact{build31LiveCapture, 11, 34983860, 0, 0, 0, 1500447, 660174},
-	semanticCompletenessFact{build31LiveCapture, 12, 43889235, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 13, 47918, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 14, 7960715, 0, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 15, 862762, 0, 0, 0, 19418, 0},
-	semanticCompletenessFact{build31LiveCapture, 16, 920878, 0, 0, 0, 6766, 0},
-	semanticCompletenessFact{build31LiveCapture, 17, 237931, 47230, 0, 0, 0, 0},
-	semanticCompletenessFact{build31LiveCapture, 19, 936031, 47105, 0, 0, 0, 0},
-)
+// The server JoinSceneNotify boundaries separate a single 2,491 hit from
+// 204 outgoing responses (860,421, including 55,065 in standalone notifies).
+// Four distinct 5,212 DamageExecuteNotify results on monsters have their own
+// Life changes and no matching request. The three incoming hits are separate.
+// Source and target types come from EntityPb and the server role list.
+var semanticCompletenessFacts = []semanticCompletenessFact{
+	{capture: global408Capture, sequence: 1, total: 2491, outgoing: 1, roleDamage: map[uint64]int64{1312: 2491}},
+	{capture: global408Capture, sequence: 2, total: 881269, outgoing: 208, incoming: 3, taken: 1113, roleDamage: map[uint64]int64{1312: 715432, 1512: 165837}},
+}
 
 type semanticEffectSeen struct {
 	row      EffectPolarity
@@ -636,6 +442,9 @@ func TestSemanticReplayCollector(t *testing.T) {
 			if statistics.Encounters.Current != nil {
 				encounters = append(encounters, *statistics.Encounters.Current)
 			}
+			if semanticCaptureMatches(capture.name, global408Capture) && len(encounters) != len(semanticCompletenessFacts) {
+				t.Errorf("encounters %d, want %d", len(encounters), len(semanticCompletenessFacts))
+			}
 			bySequence := make(map[uint64]EncounterSnapshot, len(encounters))
 			for _, encounter := range encounters {
 				bySequence[encounter.Sequence] = encounter
@@ -665,10 +474,18 @@ func TestSemanticReplayCollector(t *testing.T) {
 					encounter.UnassignedRole.NegativeStatusDamage != 0 || encounter.UnassignedRole.DamageDealt != 0 {
 					t.Errorf("encounter %d = total %d, vehicle %d, %+v, unassigned %+v, want %+v", fact.sequence, encounter.Totals.DamageDealt, vehicle, got, encounter.UnassignedRole, fact)
 				}
+				if encounter.Totals.OutgoingEvents != fact.outgoing || encounter.Totals.IncomingEvents != fact.incoming || encounter.Totals.DamageTaken != fact.taken {
+					t.Errorf("encounter %d: outgoing %d, incoming %d, taken %d, want %d, %d, %d", fact.sequence, encounter.Totals.OutgoingEvents, encounter.Totals.IncomingEvents, encounter.Totals.DamageTaken, fact.outgoing, fact.incoming, fact.taken)
+				}
 				var status, statusTrigger, credited int64
+				var accounted int64
 				for _, role := range encounter.Roles {
+					if want := fact.roleDamage[role.RoleID]; role.DamageDealt != want {
+						t.Errorf("encounter %d: role %d damage %d, want %d", fact.sequence, role.RoleID, role.DamageDealt, want)
+					}
+					accounted += role.DamageDealt
 					for _, row := range role.Statuses {
-						if role.RoleID == negativeStatusRole {
+						if role.RoleID == fact.statusRole {
 							credited += row.DamageDealt
 						}
 						status += row.DamageDealt
@@ -678,8 +495,11 @@ func TestSemanticReplayCollector(t *testing.T) {
 						t.Errorf("encounter %d role %d: direct %d + summon %d + status %d != %d", fact.sequence, role.RoleID, role.DirectDamage, role.SummonDamage, role.StatusDamage, role.DamageDealt)
 					}
 				}
+				if accounted+vehicle != fact.total {
+					t.Errorf("encounter %d: role and vehicle damage %d, want %d", fact.sequence, accounted+vehicle, fact.total)
+				}
 				if status != fact.status || credited != fact.status || statusTrigger != fact.statusTrigger {
-					t.Errorf("encounter %d negative-status credit = %d (role %d: %d), forced %d, want %d forced %d", fact.sequence, status, negativeStatusRole, credited, statusTrigger, fact.status, fact.statusTrigger)
+					t.Errorf("encounter %d negative-status credit = %d (role %d: %d), forced %d, want %d forced %d", fact.sequence, status, fact.statusRole, credited, statusTrigger, fact.status, fact.statusTrigger)
 				}
 			}
 			view := p.ViewSnapshot()

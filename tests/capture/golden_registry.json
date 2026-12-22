@@ -1,67 +1,12 @@
 {
-  "gameVersion": "3.8",
-  "note": "Captures whose Golden facts (tests/capture/semantic_replay_dev_test.go) form the regression corpus of the current game version. A required capture must be executed by scripts/verify.ps1 -PcapDirectory with every fact checked, or the version readiness gate (scripts/readiness) fails. Supplementary captures keep their facts for when they are present; the owner decides the corpus (2026-11-13: only the Build 31 LIVE capture is required; 2026-11-22: every completed capture of the Development spool is archived in logs/ and replayed). identificationLimits record, per capture, a stored enemy (encounter and ordinal), stage or kind of play (scene InstanceId) the History cannot name, with the reason; the readiness check content.history-identification fails on every other unnamed one.",
+  "gameVersion": "4.0",
+  "note": "Owner-selected Global 4.0 capture. The older 3.8 registry and its facts remain in the v1.0.0 history. Only current protocol sessions enter semantic replay.",
   "captures": [
     {
-      "name": "LIVE_20261113_224240",
-      "sha256": "21f42752b3d03855febe0649389c1f9755e214a6ed51a5e6decc2d97a7036b21",
+      "name": "LIVE_20261222_124419",
+      "sha256": "d7005a2f3eff92715551c898c1c16ef59949dbda59bf03dca80d0b6557078f01",
       "required": true,
-      "note": "Owner's Build 31 LIVE capture of Global 3.8.9: 18 encounters, the first combat RequestId wrap, Lily's statuses the HUD draws without an arrow"
-    },
-    {
-      "name": "LIVE_20261112_110155",
-      "required": false,
-      "note": "Global 3.8.9 trial team with role 1512; supplementary since the owner reset logs/"
-    },
-    {
-      "name": "SYNTH-MISSED-LOGIN-RELOGIN-3.8",
-      "required": false,
-      "note": "Missed-login traffic followed by a relogin; supplementary"
-    },
-    {
-      "name": "LIVE_20261113_003512",
-      "required": false,
-      "note": "Owner's Build 29 LIVE capture, six attempts at one challenge; supplementary"
-    },
-    {
-      "name": "LIVE_20261112_230754",
-      "required": false,
-      "note": "Owner's Build 28 LIVE capture, 30 encounters, standalone CombatReceivePackNotify responses; supplementary"
-    },
-    {
-      "name": "LIVE_20261118_194306",
-      "required": false,
-      "note": "Owner's v0.8.0 LIVE acceptance capture (unofficial Development build of bf1f7a5) on Global 3.8.12, IPv6 traffic: 17 encounters, 15 of them in the event stage 9105; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261112_105901",
-      "required": false,
-      "note": "Owner's Build 23 LIVE capture of 2026-11-12 (Global 3.8.9): 1,076 packets that start after the login, so it has no protocol session and nothing is decoded; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261113_003431",
-      "required": false,
-      "note": "Owner's Build 29 LIVE capture of 2026-11-13 (Global 3.8.9): 295 packets without a login handshake, so it has no protocol session and nothing is decoded; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261116_091700",
-      "required": false,
-      "note": "Owner's Build 47 LIVE capture on Global 3.8.11: one encounter; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261116_104600",
-      "required": false,
-      "note": "Owner's Build 48 LIVE capture on Global 3.8.11: one encounter; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261119_182116",
-      "required": false,
-      "note": "Owner's LIVE capture (unofficial v0.8.0 Development build of bf1f7a5) on Global 3.8.12: 10 encounters, 8 of them in the matrix instances 107700001 (2) and 107700002 (6) of the wheel-tower content system; supplementary, no Golden facts"
-    },
-    {
-      "name": "LIVE_20261122_012752",
-      "required": false,
-      "note": "Owner's LIVE capture with the official Build 50 (v0.8.0) Development executable on Global 3.8.13: 4 encounters, one in each of the matrix instances 107700001 and 107700002, which Build 50 could not name; supplementary, no Golden facts"
+      "note": "Global 4.0.8. Two encounters, two response containers, server-executed damage, skill labels and HUD stacks checked against generic messages, Life changes and client tables."
     }
   ]
 }

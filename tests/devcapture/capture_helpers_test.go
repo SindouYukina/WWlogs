@@ -148,9 +148,8 @@ func localRoleReportBody(roleID uint64, entityIDs ...uint64) []byte {
 }
 
 // ---- copies from tests/capture/client_version_test.go
-// currentTestClientVersions are the CheckClientPush versions the 2026-11-12 Global 3.8 capture reported (app, launcher,
-// resource); currentTestBuild is its LoginRequest build.
-var currentTestClientVersions = []string{"3.8.0", "3.8.8", "3.8.9"}
+// Synthetic CheckClientPush with the installed app, launcher and resource versions.
+var currentTestClientVersions = []string{"4.0.0", "4.0.8", "4.0.8"}
 
 // ---- copies from tests/capture/combat_response_container_test.go
 // receivePackBody is a CombatReceivePackNotify body with the given CombatReceiveData items.
@@ -1224,8 +1223,8 @@ func testDamageEvent(p *processor, sourceID, targetID uint64) capture.CombatEven
 }
 
 // ---- copies from tests/capture/protocol_session_test.go
-// currentTestBuild is a LoginRequest build of the current game version, as the 2026-11-12 Global 3.8 capture reported it.
-const currentTestBuild = "OS_Windows_Product_3.8.0_9244589_3.8.9_9436312"
+// Synthetic LoginRequest for session tests. Build counters do not stand for a captured handshake.
+const currentTestBuild = "OS_Windows_Product_4.0.0_0000000_4.0.8_0000000"
 
 // sendCurrentProtocolFight sends a two-hit fight of the current protocol after the handshake of p.
 func sendCurrentProtocolFight(t *testing.T, p *processor) {
@@ -1241,7 +1240,12 @@ func sendCurrentProtocolFight(t *testing.T, p *processor) {
 }
 
 // otherVersionBuilds are client builds of other game versions, whose frames parse under the current numbers.
-var otherVersionBuilds = []string{"OS_Windows_Product_3.7.0_9052414_3.7.18_9350105", "OS_Windows_Product_3.9.0_9999999_3.9.1_9999999"}
+var otherVersionBuilds = []string{
+	"OS_Windows_Product_3.7.0_9052414_3.7.18_9350105",
+	"OS_Windows_Product_3.8.0_9244589_3.8.9_9436312",
+	"OS_Windows_Product_3.9.0_9999999_3.9.1_9999999",
+	"OS_Windows_Product_4.1.0_0000000_4.1.1_0000000",
+}
 
 // sendOtherVersionFight sends a one-hit fight after the handshake of p.
 func sendOtherVersionFight(t *testing.T, p *processor) {

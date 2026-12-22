@@ -146,6 +146,14 @@ func TestHistoryNamesOfContentSystemsWithTheEmbeddedMaster(t *testing.T) {
 		{107700001, capture.InstanceModeContentSystem, "wheel-tower", false},
 		{107700002, capture.InstanceModeContentSystem, "wheel-tower", false},
 		{82110, capture.InstanceModeContentSystem, "role-trial", true},
+		{82125, capture.InstanceModeContentSystem, "role-trial", true},
+		{82131, capture.InstanceModeContentSystem, "role-trial", true},
+		{5068, capture.InstanceModeCategory, "role-teaching", true},
+		{5509, capture.InstanceModeCategory, "role-teaching", true},
+		{8420, capture.InstanceModeContentSystem, "red-name-boss", true},
+		{260001, capture.InstanceModeContentSystem, "mecha-sync", true},
+		{4100, capture.InstanceModeCategory, "tactical-hologram", false},
+		{40323, capture.InstanceModeCategory, "ship-tower", true},
 		{8301, capture.InstanceModeContentSystem, "boss-rush", true},
 		{8900, capture.InstanceModeContentSystem, "tower-defense", true},
 		{9102, capture.InstanceModeCategory, "weekly-rogue", true},
@@ -219,7 +227,10 @@ func TestHistoryNamesOfContentSystemsWithTheEmbeddedMaster(t *testing.T) {
 				systems[system] = true
 			}
 		}
-		if want := map[string]bool{"wheel-tower": true, "role-trial": true, "boss-rush": true, "tower-defense": true}; !reflect.DeepEqual(systems, want) {
+		if want := map[string]bool{
+			"wheel-tower": true, "role-trial": true, "boss-rush": true,
+			"tower-defense": true, "mecha-sync": true, "red-name-boss": true,
+		}; !reflect.DeepEqual(systems, want) {
 			t.Fatalf("%s: content system options %v, want %v", locale, systems, want)
 		}
 		if names.err != nil {

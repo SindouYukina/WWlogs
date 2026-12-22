@@ -35,7 +35,9 @@
     "wheel-tower": "Matrix Challenge",
     "boss-rush": "Boss Rush",
     "tower-defense": "Co-op Tower Defense",
-    "role-trial": "Character Trial"
+    "role-trial": "Character Trial",
+    "mecha-sync": "Mecha Combat",
+    "red-name-boss": "Red-Name Boss Fight"
   },
   "contentSystemOther": "Other content",
   "contentSystemNote": {
@@ -51,8 +53,10 @@
     "stage": "Stage",
     "difficulty": "Difficulty",
     "mode": "Variant",
-    "role": "Trial character"
+    "role": "Trial character",
+    "teachingRole": "Training character"
   },
+  "stageMapNote": "Original map “{{name}}”",
   "contentLayerValue": "{{label}}: {{name}}",
   "contentLayerOpen": "{{label}}: undetermined ({{n}} possible)",
   "contentLayerOpenNote": "The encounter could be any of them, and nothing recorded says which",
